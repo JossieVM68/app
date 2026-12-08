@@ -49,6 +49,24 @@ app.add_middleware(SessionMiddleware, secret_key=config.SECRET_KEY or "x", max_a
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 templates = Jinja2Templates(directory=BASE / "templates")
 
+_DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
+_MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
+          "noviembre", "diciembre"]
+
+
+def _fecha_larga(d) -> str:
+    """lunes 8 de diciembre"""
+    return f"{_DIAS[d.weekday()]} {d.day} de {_MESES[d.month - 1]}" if d else ""
+
+
+def _fecha_corta(d) -> str:
+    """8 dic"""
+    return f"{d.day} {_MESES[d.month - 1][:3]}" if d else ""
+
+
+templates.env.filters["fecha_larga"] = _fecha_larga
+templates.env.filters["fecha_corta"] = _fecha_corta
+
 
 @app.middleware("http")
 async def security_headers(request: Request, call_next):

@@ -1,42 +1,55 @@
 {% extends "base.html" %}
+{% from "_macros.html" import icon %}
 {% block title %}Aplicación · {{ job.company }}{% endblock %}
 {% block content %}
-<a class="back" href="/aplicaciones">← Mis aplicaciones</a>
+<a class="back" href="/aplicaciones">{{ icon('arrow-left', 16) }} Mis aplicaciones</a>
 <section class="hero">
   <div>
     <h1>{{ job.title }}</h1>
-    <p class="muted">{{ job.company }} · {{ job.location }} · <span class="pill st-{{ a.status }}">{{ labels[a.status] }}</span></p>
+    <p class="job-co" style="font-size:1rem">{{ icon('building', 16) }} {{ job.company }}{% if job.location %} <span class="dot">·</span> {{ job.location }}{% endif %} <span class="pill st-{{ a.status }}">{{ labels[a.status] }}</span></p>
   </div>
   <form method="post" action="/aplicaciones/{{ a.id }}/estado" class="row">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    {% if a.status == 'preparando' %}<button class="btn primary" name="estado" value="aplicada">✅ Ya apliqué</button>{% endif %}
-    {% if a.status == 'aplicada' %}<button class="btn primary" name="estado" value="seguimiento">✉️ Ya mandé el seguimiento</button>{% endif %}
-    {% if a.status in ['aplicada','seguimiento'] %}<button class="btn" name="estado" value="entrevista">🎤 ¡Me llamaron a entrevista!</button>{% endif %}
-    <select name="estado" data-autosubmit>
+    {% if a.status == 'preparando' %}<button class="btn primary" name="estado" value="aplicada">{{ icon('check', 18) }} Ya apliqué</button>{% endif %}
+    {% if a.status == 'aplicada' %}<button class="btn primary" name="estado" value="seguimiento">{{ icon('send', 18) }} Ya mandé el seguimiento</button>{% endif %}
+    {% if a.status in ['aplicada','seguimiento'] %}<button class="btn accent" name="estado" value="entrevista">{{ icon('mic', 18) }} ¡Me llamaron a entrevista!</button>{% endif %}
+    {% if a.status == 'entrevista' %}<button class="btn primary" name="estado" value="oferta">{{ icon('sparkles', 18) }} ¡Me ofrecieron el trabajo!</button>{% endif %}
+    <select name="estado" data-autosubmit aria-label="Cambiar estado" style="width:auto">
       <option value="">Cambiar estado…</option>
       {% for k, l in statuses %}<option value="{{ k }}">{{ l }}</option>{% endfor %}
     </select>
   </form>
 </section>
 
+{% set flow = ['preparando','aplicada','seguimiento','entrevista','oferta'] %}
+{% set ended = a.status in ('rechazada','retirada') %}
+{% set cur = flow.index(a.status) if a.status in flow else -1 %}
+<ol class="stepper{{ ' ended' if ended }}" aria-label="Progreso">
+  {% for k in flow %}
+  {% set st = 'done' if loop.index0 < cur else ('now' if loop.index0 == cur else '') %}
+  <li class="{{ st }}" {{ 'aria-current=step' if st == 'now' }}><span class="dotn">{% if st == 'done' %}{{ icon('check', 16) }}{% else %}{{ loop.index }}{% endif %}</span><span class="lbl">{{ labels[k].replace(' enviado','') }}</span></li>
+  {% endfor %}
+</ol>
+{% if ended %}<div class="flash info">{{ icon('info', 18) }}<span>Esta aplicación está marcada como «{{ labels[a.status] }}». Cada no te acerca al sí: sigue con la siguiente.</span></div>{% endif %}
+
 {% if not p %}
-<div class="card callout"><h2>Todavía no hay documentos</h2>
-  <form method="post" action="/aplicaciones/{{ a.id }}/regenerar" data-busy="Creando tu CV adaptado, carta y emails…"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn primary">✨ Crear documentos</button></form></div>
+<div class="card callout"><h2>{{ icon('file') }} Todavía no hay documentos</h2><p class="muted">Tu asistente los prepara en la mañana. Si tienes la llave de Claude, puedes crearlos ahora.</p>
+  <form method="post" action="/aplicaciones/{{ a.id }}/regenerar" data-busy="Creando tu CV adaptado, carta y emails…"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn primary">{{ icon('sparkles', 18) }} Crear documentos</button></form></div>
 {% else %}
 
-<div class="steps card">
-  <h2>Cómo aplicar (4 pasos)</h2>
+{% if a.status == 'preparando' %}<div class="steps card">
+  <h2>{{ icon('list') }} Cómo aplicar en 4 pasos</h2>
   <ol>
     <li><strong>Descarga tu CV y tu carta</strong> (abajo, en Word).</li>
     <li><strong>Aplica</strong> {% if job.url %}en la <a href="{{ job.url }}" target="_blank" rel="noopener noreferrer">página de la vacante ↗</a>{% endif %}{% if a.contact_email or job.contact_email %} o por email con el botón “Abrir en Gmail” y adjunta los 2 archivos{% endif %}.</li>
     <li>Presiona <strong>“Ya apliqué”</strong>. La app te recordará el seguimiento en 7 días.</li>
     <li>Cuando te llamen, presiona <strong>“¡Me llamaron a entrevista!”</strong> y pon la fecha.</li>
   </ol>
-</div>
+</div>{% endif %}
 
 <div class="grid2">
   <section class="card">
-    <h2>📄 Tu CV para esta vacante</h2>
+    <h2>{{ icon('file') }} Tu CV para esta vacante</h2>
     {% set s = a.ats.score or 0 %}
     <div class="ats">
       <div class="ring {{ 'good' if s >= 80 else ('ok' if s >= 65 else 'low') }}" style="--p: {{ s }}"><span>{{ s }}<small>%</small></span></div>
@@ -46,11 +59,11 @@
       </div>
     </div>
     <div class="row">
-      <a class="btn primary" href="/aplicaciones/{{ a.id }}/cv.docx">⬇️ Descargar CV (Word)</a>
-      <a class="btn" href="/aplicaciones/{{ a.id }}/carta.docx">⬇️ Descargar carta (Word)</a>
+      <a class="btn primary" href="/aplicaciones/{{ a.id }}/cv.docx">{{ icon('download', 18) }} CV (Word)</a>
+      <a class="btn" href="/aplicaciones/{{ a.id }}/carta.docx">{{ icon('download', 18) }} Carta (Word)</a>
     </div>
     <details class="mt"><summary>Ver detalle de la revisión ATS</summary>
-      <ul class="checks">{% for c in a.ats.checks or [] %}<li class="{{ 'ok' if c.ok else 'no' }}">{{ '✔' if c.ok else '✘' }} {{ c.label }}{% if not c.ok and c.tip %} — <span class="muted">{{ c.tip }}</span>{% endif %}</li>{% endfor %}</ul>
+      <ul class="checks">{% for c in a.ats.checks or [] %}<li class="{{ 'ok' if c.ok else 'no' }}">{{ icon('check-circle' if c.ok else 'x', 16) }}<span>{{ c.label }}{% if not c.ok and c.tip %} — <span class="muted">{{ c.tip }}</span>{% endif %}</span></li>{% endfor %}</ul>
       {% if a.ats.matched %}<h3>Palabras clave incluidas</h3><div class="chips">{% for k in a.ats.matched %}<span class="chip ok">{{ k }}</span>{% endfor %}</div>{% endif %}
       {% if a.ats.missing %}<h3>Palabras clave que faltan</h3><div class="chips">{% for k in a.ats.missing %}<span class="chip no">{{ k }}</span>{% endfor %}</div>
       <p class="small muted">Solo se agregan si de verdad aplican a tu experiencia. Nunca inventamos nada.</p>{% endif %}
@@ -61,7 +74,7 @@
       <div class="row">
         <select name="lang"><option value="">Mismo idioma ({{ 'inglés' if a.lang == 'en' else 'español' }})</option><option value="en">Inglés</option><option value="es">Español</option></select>
         <label class="check"><input type="checkbox" name="missing" value="1" checked> Intentar incluir lo que falta</label>
-        <button class="btn">🔄 Regenerar</button>
+        <button class="btn">{{ icon('refresh', 18) }} Regenerar</button>
       </div>
     </form>
     <details class="mt"><summary>Vista previa del CV</summary>
@@ -76,7 +89,7 @@
   </section>
 
   <section class="card">
-    <h2>📋 Datos y fechas</h2>
+    <h2>{{ icon('calendar') }} Datos y fechas</h2>
     <form method="post" action="/aplicaciones/{{ a.id }}/datos">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <div class="grid2 tight">
@@ -90,15 +103,15 @@
       <label>Notas<textarea name="notes" rows="3">{{ a.notes }}</textarea></label>
       <button class="btn">Guardar</button>
     </form>
-    {% if p.brechas_honestas %}<h3>⚠️ Ten en cuenta</h3><ul class="small">{% for x in p.brechas_honestas %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+    {% if p.brechas_honestas %}<h3>Ten en cuenta</h3><ul class="pros gap small">{% for x in p.brechas_honestas %}<li>{{ icon('alert', 16) }}<span>{{ x }}</span></li>{% endfor %}</ul>{% endif %}
   </section>
 </div>
 
 <section class="card" id="textos">
-  <h2>✉️ Carta y emails</h2>
+  <h2>{{ icon('mail') }} Carta y emails</h2>
   <form method="post" action="/aplicaciones/{{ a.id }}/textos">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <div class="tabs" data-tabs>
+    <div class="tabs" data-tabs role="tablist">
       <button type="button" class="tab on" data-tab="t1">Email de aplicación</button>
       <button type="button" class="tab" data-tab="t2">Carta de presentación</button>
       <button type="button" class="tab" data-tab="t3">Seguimiento (7 días)</button>
@@ -108,48 +121,48 @@
       <label>Asunto<input name="email_subject" value="{{ p.email_subject }}" id="es"></label>
       <label>Mensaje<textarea name="email_body" rows="10" id="eb">{{ p.email_body }}</textarea></label>
       <div class="row">
-        <a class="btn primary" href="{{ gmail }}" target="_blank" rel="noopener noreferrer">Abrir en Gmail ↗</a>
-        <button type="button" class="btn ghost" data-copy="eb">Copiar mensaje</button>
+        <a class="btn primary" href="{{ gmail }}" target="_blank" rel="noopener noreferrer">{{ icon('external', 18) }} Abrir en Gmail</a>
+        <button type="button" class="btn" data-copy="eb">{{ icon('copy', 18) }} Copiar mensaje</button>
         <span class="small muted">Recuerda adjuntar tu CV y tu carta.</span>
       </div>
     </div>
     <div class="tabpane" id="t2" hidden>
       <textarea name="cover_letter" rows="16" id="cl">{{ p.cover_letter }}</textarea>
-      <button type="button" class="btn ghost" data-copy="cl">Copiar carta</button>
+      <button type="button" class="btn" data-copy="cl">{{ icon('copy', 18) }} Copiar carta</button>
     </div>
     <div class="tabpane" id="t3" hidden>
       <label>Asunto<input name="followup_subject" value="{{ p.followup_subject }}"></label>
       <label>Mensaje<textarea name="followup_body" rows="8" id="fb">{{ p.followup_body }}</textarea></label>
-      <div class="row"><a class="btn" href="{{ gmail_fu }}" target="_blank" rel="noopener noreferrer">Abrir en Gmail ↗</a><button type="button" class="btn ghost" data-copy="fb">Copiar</button></div>
+      <div class="row"><a class="btn" href="{{ gmail_fu }}" target="_blank" rel="noopener noreferrer">{{ icon('external', 18) }} Abrir en Gmail</a><button type="button" class="btn" data-copy="fb">{{ icon('copy', 18) }} Copiar</button></div>
     </div>
     <div class="tabpane" id="t4" hidden>
       <textarea name="linkedin_note" rows="4" id="ln" maxlength="300">{{ p.linkedin_note }}</textarea>
-      <button type="button" class="btn ghost" data-copy="ln">Copiar</button>
+      <button type="button" class="btn" data-copy="ln">{{ icon('copy', 18) }} Copiar</button>
     </div>
-    <button class="btn mt">Guardar cambios en los textos</button>
+    <button class="btn primary mt">{{ icon('check', 18) }} Guardar cambios en los textos</button>
   </form>
 </section>
 
 {% if p.preparacion_entrevista %}
-<section class="card">
-  <h2>🎤 Prepárate para la entrevista</h2>
+<section class="card" id="entrevista">
+  <h2>{{ icon('mic') }} Prepárate para la entrevista</h2>
   <ol>{% for x in p.preparacion_entrevista %}<li>{{ x }}</li>{% endfor %}</ol>
 </section>
 {% endif %}
 {% endif %}
 
 <section class="card" id="historial">
-  <h2>🕑 Historial</h2>
+  <h2>{{ icon('history') }} Historial</h2>
   <form method="post" action="/aplicaciones/{{ a.id }}/nota" class="row">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input name="note" placeholder="Agregar una nota (ej.: hablé con la directora, me pidieron referencias)" class="grow">
     <button class="btn">Agregar</button>
   </form>
   <ul class="timeline">
-    {% for e in a.events %}<li><span class="muted small">{{ e.at.strftime('%d/%m/%Y %H:%M') }}</span> {{ e.note }}</li>{% endfor %}
+    {% for e in a.events %}<li><span class="muted">{{ e.at|fecha_corta }} {{ e.at.year }}, {{ e.at.strftime('%H:%M') }}</span>{{ e.note }}</li>{% endfor %}
   </ul>
   <form method="post" action="/aplicaciones/{{ a.id }}/borrar" data-confirm="¿Eliminar esta aplicación? Se borran los documentos y el historial.">
-    <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link danger small">Eliminar aplicación</button>
+    <input type="hidden" name="csrf" value="{{ csrf }}"><button class="link danger small">{{ icon('trash', 16) }} Eliminar aplicación</button>
   </form>
 </section>
 {% endblock %}

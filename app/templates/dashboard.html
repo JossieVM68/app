@@ -1,64 +1,72 @@
 {% extends "base.html" %}
-{% from "_macros.html" import job_row %}
+{% from "_macros.html" import job_row, icon, empty %}
 {% block title %}Inicio{% endblock %}
 {% block content %}
-<section class="hero">
+<section class="hero greet">
   <div>
-    <h1>¡Hola, Josefina! 👋</h1>
-    <p class="muted">Hoy es {{ d.today.strftime('%d/%m/%Y') }}. Esto es lo que toca hoy.</p>
+    <span class="date">{{ icon('calendar', 16) }} {{ (d.today|fecha_larga)|capitalize }}</span>
+    <h1>¡Hola, Josefina! <span class="wave" aria-hidden="true">👋</span></h1>
+    <p class="muted">{% if d.followups or d.upcoming_interviews or d.deadlines %}Tienes {{ (d.followups|length) + (d.upcoming_interviews|length) + (d.deadlines|length) }} pendiente{{ 's' if ((d.followups|length) + (d.upcoming_interviews|length) + (d.deadlines|length)) != 1 }} para hoy.{% else %}Hoy no hay nada urgente. Buen día para aplicar.{% endif %}</p>
   </div>
   <form method="post" action="/buscar" data-busy="Buscando vacantes nuevas…">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button class="btn primary" {% if running %}disabled{% endif %}>{% if running %}Buscando…{% else %}🔎 Buscar ahora{% endif %}</button>
+    <button class="btn primary" {% if running %}disabled{% endif %}>{{ icon('search', 18) }} {% if running %}Buscando…{% else %}Buscar ahora{% endif %}</button>
   </form>
 </section>
-{% if running %}<div class="flash info" id="run-status" data-poll="1">Buscando vacantes en todas las fuentes… esta página se actualizará sola.</div>{% endif %}
+{% if running %}<div class="flash info" id="run-status" data-poll="1">{{ icon('refresh', 18) }}<span>Buscando vacantes en todas las fuentes… esta página se actualizará sola.</span></div>{% endif %}
 
+{# ---- El siguiente paso más importante ---- #}
+{% set best = (d.top|selectattr('application', 'none')|list) %}
 {% if not has_profile %}
-<div class="card callout">
-  <h2>Paso 1: sube tu currículum</h2>
-  <p>La app lo lee, entiende tu experiencia y empieza a buscar los trabajos que mejor te quedan.</p>
-  <a class="btn primary" href="/perfil">Subir mi CV</a>
-</div>
+  <a class="next" href="/perfil"><span class="next-ic">{{ icon('upload', 22) }}</span><span class="next-body"><small>Tu siguiente paso</small><strong>Sube tu currículum</strong><span>La app lo lee y empieza a buscar los trabajos que mejor te quedan.</span></span>{{ icon('arrow-right', 20) }}</a>
+{% elif d.upcoming_interviews %}{% set a = d.upcoming_interviews[0] %}
+  <a class="next" href="/aplicaciones/{{ a.id }}#entrevista"><span class="next-ic" style="background:var(--primary-soft);color:var(--primary)">{{ icon('mic', 22) }}</span><span class="next-body"><small style="color:var(--primary)">Tu siguiente paso</small><strong>Prepárate para tu entrevista del {{ a.interview_at|fecha_larga }}</strong><span>{{ a.job.title }} — {{ a.job.company }} · {{ a.interview_at.strftime('%H:%M') }}</span></span>{{ icon('arrow-right', 20) }}</a>
+{% elif d.followups %}{% set a = d.followups[0] %}
+  <a class="next" href="/aplicaciones/{{ a.id }}#textos"><span class="next-ic" style="background:var(--info-soft);color:var(--info)">{{ icon('send', 22) }}</span><span class="next-body"><small style="color:var(--info)">Tu siguiente paso</small><strong>Manda el seguimiento a {{ a.job.company }}</strong><span>Aplicaste hace {{ (d.today - a.applied_at).days }} días. El mensaje ya está escrito.</span></span>{{ icon('arrow-right', 20) }}</a>
+{% elif best %}{% set j = best[0] %}
+  <a class="next" href="/vacantes/{{ j.id }}"><span class="next-ic">{{ icon('sparkles', 22) }}</span><span class="next-body"><small>Tu siguiente paso</small><strong>Aplica a «{{ j.title }}»</strong><span>{{ j.company }} · encaja contigo un {{ j.score }}%</span></span>{{ icon('arrow-right', 20) }}</a>
 {% endif %}
 
 {% set g = d.goal.get('interviews', 5) %}
-<section class="stats">
+{% set daily = d.goal.get('daily_applications', 5) %}
+<section class="stats" aria-label="Tu progreso">
   <div class="stat big">
-    <div class="ring" style="--p: {{ [100, (d.interviews * 100 // g) if g else 0]|min }}"><span>{{ d.interviews }}<small>/{{ g }}</small></span></div>
-    <div><strong>Entrevistas</strong><p class="muted">{% if d.days_left is not none %}{% if d.days_left >= 0 %}Quedan {{ d.days_left }} días para tu meta{% else %}La fecha de la meta ya pasó{% endif %}{% else %}<a href="/ajustes">Pon fecha a tu meta</a>{% endif %}</p></div>
+    <div class="ring" style="--p: {{ [100, (d.interviews * 100 // g) if g else 0]|min }}"><span>{{ d.interviews }}<small>de {{ g }}</small></span></div>
+    <div><strong>Entrevistas conseguidas</strong><p>{% if d.days_left is not none %}{% if d.days_left >= 0 %}Quedan {{ d.days_left }} días para tu meta{% else %}La fecha de tu meta ya pasó · <a href="/ajustes">actualizar</a>{% endif %}{% else %}<a href="/ajustes">Ponle fecha a tu meta</a>{% endif %}</p></div>
   </div>
-  <div class="stat"><span class="num">{{ d.applied_today }}<small>/{{ d.goal.get('daily_applications', 5) }}</small></span><span>Aplicaciones hoy</span></div>
-  <div class="stat"><span class="num">{{ d.applied }}</span><span>Aplicaciones en total</span></div>
-  <div class="stat"><span class="num">{{ d.new_today }}</span><span>Vacantes nuevas (24 h)</span></div>
+  <div class="stat"><span class="stat-ic">{{ icon('target', 18) }}</span><span class="num">{{ d.applied_today }}<small> / {{ daily }}</small></span><span>Aplicaciones hoy</span>
+    <div class="meter" aria-hidden="true"><span style="width: {{ [100, (d.applied_today * 100 // daily) if daily else 0]|min }}%"></span></div></div>
+  <div class="stat"><span class="stat-ic">{{ icon('send', 18) }}</span><span class="num">{{ d.applied }}</span><span>Aplicaciones en total</span></div>
+  <div class="stat"><span class="stat-ic">{{ icon('bell', 18) }}</span><span class="num">{{ d.new_today }}</span><span>Vacantes nuevas hoy</span></div>
 </section>
 
-<div class="grid2">
+<div class="grid-main">
   <section class="card">
-    <h2>📌 Pendientes de hoy</h2>
+    <div class="section-head"><h2>{{ icon('star') }} Mejores vacantes para ti</h2><a href="/vacantes">Ver todas {{ icon('arrow-right', 16) }}</a></div>
+    <div class="list" style="padding:0;margin:0 -8px">
+    {% for j in d.top %}{{ job_row(j, csrf, '/') }}{% else %}
+      {{ empty('briefcase', 'Aún no hay vacantes con puntaje alto', 'Tu asistente busca cada mañana. También puedes buscar ahora mismo.' if has_profile else 'Primero sube tu currículum para que la app sepa qué buscar.') }}
+    {% endfor %}
+    </div>
+  </section>
+  <section class="card pend">
+    <h2>{{ icon('list') }} Pendientes</h2>
     {% if not d.followups and not d.upcoming_interviews and not d.deadlines %}
-      <p class="muted">Nada urgente. ¡Aprovecha para aplicar a tus mejores vacantes!</p>
+      {{ empty('check-circle', 'Todo al día', 'Nada urgente. ¡Aprovecha para aplicar a tus mejores vacantes!') }}
     {% endif %}
     {% for a in d.upcoming_interviews %}
-      <a class="todo int" href="/aplicaciones/{{ a.id }}">🎤 <span><strong>Entrevista {{ a.interview_at.strftime('%d/%m %H:%M') }}</strong><br>{{ a.job.title }} — {{ a.job.company }}</span></a>
+      <a class="todo int" href="/aplicaciones/{{ a.id }}"><span class="todo-ic">{{ icon('mic') }}</span><span class="todo-body"><small class="when">Entrevista · {{ a.interview_at|fecha_corta }} {{ a.interview_at.strftime('%H:%M') }}</small><strong>{{ a.job.title }}</strong><span>{{ a.job.company }}</span></span>{{ icon('chevron-right', 18) }}</a>
     {% endfor %}
     {% for a in d.followups %}
-      <a class="todo fu" href="/aplicaciones/{{ a.id }}">✉️ <span><strong>Mandar seguimiento</strong><br>{{ a.job.title }} — {{ a.job.company }} (aplicaste el {{ a.applied_at.strftime('%d/%m') }})</span></a>
+      <a class="todo fu" href="/aplicaciones/{{ a.id }}"><span class="todo-ic">{{ icon('send') }}</span><span class="todo-body"><small class="when">Mandar seguimiento</small><strong>{{ a.job.title }}</strong><span>{{ a.job.company }} · aplicaste el {{ a.applied_at|fecha_corta }}</span></span>{{ icon('chevron-right', 18) }}</a>
     {% endfor %}
     {% for j in d.deadlines %}
-      <a class="todo dl" href="/vacantes/{{ j.id }}">⏰ <span><strong>Cierra el {{ j.deadline.strftime('%d/%m') }}</strong><br>{{ j.title }} — {{ j.company }}</span></a>
+      <a class="todo dl" href="/vacantes/{{ j.id }}"><span class="todo-ic">{{ icon('clock') }}</span><span class="todo-body"><small class="when">Cierra el {{ j.deadline|fecha_corta }}</small><strong>{{ j.title }}</strong><span>{{ j.company }}</span></span>{{ icon('chevron-right', 18) }}</a>
     {% endfor %}
-  </section>
-  <section class="card">
-    <h2>⭐ Mejores vacantes para ti</h2>
-    {% for j in d.top %}{{ job_row(j, csrf, '/') }}{% else %}
-      <p class="muted">Todavía no hay vacantes con puntaje alto. {% if has_profile %}Presiona “Buscar ahora”.{% endif %}</p>
-    {% endfor %}
-    <a class="btn ghost" href="/vacantes">Ver todas las vacantes →</a>
   </section>
 </div>
 
 {% if d.last_run %}
-<p class="muted small center">Última búsqueda: {{ d.last_run.started_at.strftime('%d/%m %H:%M') }} UTC · {{ d.last_run.new }} nuevas · {{ d.last_run.scored }} analizadas</p>
+<p class="foot">{{ icon('history', 15) }} Última búsqueda: {{ d.last_run.started_at|fecha_corta }}, {{ d.last_run.started_at.strftime('%H:%M') }} UTC · {{ d.last_run.new }} nuevas · {{ d.last_run.scored }} analizadas</p>
 {% endif %}
 {% endblock %}
