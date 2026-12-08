@@ -118,4 +118,30 @@
     };
     setTimeout(tick, 4000);
   }
+  // App instalable: registra el service worker y muestra el botón «Instalar»
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
+  }
+  var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if (standalone) document.documentElement.classList.add('standalone');
+  document.querySelectorAll('[data-installed]').forEach(function (el) { el.hidden = !standalone; });
+  document.querySelectorAll('[data-not-installed]').forEach(function (el) { el.hidden = standalone; });
+  var deferredPrompt = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); deferredPrompt = e;
+    document.querySelectorAll('[data-install]').forEach(function (b) { b.hidden = false; });
+  });
+  document.querySelectorAll('[data-install]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.then(function () {
+        deferredPrompt = null;
+        document.querySelectorAll('[data-install]').forEach(function (x) { x.hidden = true; });
+      });
+    });
+  });
+  window.addEventListener('appinstalled', function () {
+    if (typeof toast === 'function') toast('¡Listo! La app quedó en tu pantalla de inicio.');
+  });
 })();

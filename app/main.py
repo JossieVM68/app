@@ -15,7 +15,7 @@ from urllib.parse import quote
 
 import bcrypt
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import func, or_, select
@@ -155,6 +155,13 @@ def _blocked(ip: str) -> bool:
     now = time.time()
     _fails[ip] = [t for t in _fails[ip] if now - t < 900]
     return len(_fails[ip]) >= 5
+
+
+@app.get("/sw.js", include_in_schema=False)
+def service_worker():
+    # Se sirve desde la raíz para que controle toda la app (instalable en el celular).
+    return FileResponse(BASE / "static" / "sw.js", media_type="text/javascript",
+                        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
 
 
 @app.get("/healthz")

@@ -385,3 +385,9 @@ body.guest{background:radial-gradient(1200px 600px at 10% -10%,#dff1ec 0%,transp
 .foot{display:flex;justify-content:center;align-items:center;gap:6px;color:var(--faint);font-size:.85rem;font-weight:600;margin-top:12px}
 .kv{display:flex;flex-direction:column;gap:2px}
 .toast{position:fixed;left:50%;bottom:calc(var(--tabbar-h) + 20px);transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-weight:800;font-size:.9rem;box-shadow:var(--shadow-lg);z-index:70;animation:pop .25s var(--ease)}
+
+/* App instalada (pantalla completa en el celular) */
+html.standalone .top{padding-top:calc(10px + env(safe-area-inset-top))}
+.install-steps{margin:10px 0 0;padding-left:20px;line-height:1.8;color:var(--ink-2)}
+.install-steps .i{vertical-align:-4px;color:var(--primary)}
+.install-ok{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:var(--r);background:var(--good-soft);color:var(--good);font-weight:800}

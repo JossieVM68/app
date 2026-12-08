@@ -28,5 +28,21 @@
     <h2>{{ icon('mail') }} Resumen diario por email</h2>
     <p>{% if digest_ready %}<strong style="color:var(--good)">Activado.</strong> Recibirás un resumen después de cada búsqueda.{% else %}No está activado todavía. Se configura en el servidor.{% endif %}</p>
   </section>
+  <section class="card" id="instalar">
+    <h2>{{ icon('download') }} Instala la app</h2>
+    <div class="install-ok" data-installed hidden>{{ icon('check-circle', 20) }} Estás usando la app instalada.</div>
+    <div data-not-installed>
+      <p class="muted" style="margin-top:0">En tu computadora y en tu celular: Mi Búsqueda queda con su propio ícono y se abre en su ventana, sin barra del navegador, como cualquier programa.</p>
+      <button type="button" class="btn primary" data-install hidden>{{ icon('download', 18) }} Instalar app</button>
+      <details class="mt"><summary>¿No ves el botón? Así se instala</summary>
+        <ul class="install-steps">
+          <li><strong>Computadora con Chrome o Edge:</strong> haz clic en el ícono de instalar {{ icon('download', 16) }} al final de la barra de direcciones, o en el menú <strong>⋮</strong> → <strong>«Instalar Mi Búsqueda»</strong>.</li>
+          <li><strong>Mac con Safari:</strong> menú <strong>Archivo</strong> → <strong>«Agregar al Dock»</strong>.</li>
+          <li><strong>iPhone (Safari):</strong> botón <strong>Compartir</strong> {{ icon('upload', 16) }} → <strong>«Agregar a pantalla de inicio»</strong>.</li>
+          <li><strong>Android (Chrome):</strong> menú <strong>⋮</strong> → <strong>«Instalar app»</strong>.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
 </div>
 {% endblock %}
