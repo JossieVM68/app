@@ -1,73 +1,78 @@
 {% extends "base.html" %}
-{% from "_macros.html" import score %}
+{% from "_macros.html" import score, icon %}
 {% block title %}{{ job.title }}{% endblock %}
 {% block content %}
-<a class="back" href="/vacantes">← Vacantes</a>
+<div class="has-actionbar">
+<a class="back" href="/vacantes">{{ icon('arrow-left', 16) }} Vacantes</a>
 <section class="hero">
   <div class="row-start">
-    {{ score(job.score, job.prefilter) }}
+    {{ score(job.score, job.prefilter, big=True) }}
     <div>
       <h1>{{ job.title }}</h1>
-      <p class="muted">{{ job.company or '—' }} · {{ job.location or 'Ubicación no indicada' }}{% if job.remote %} · Remoto{% endif %}{% if job.salary %} · {{ job.salary }}{% endif %}</p>
-      <p class="small muted">Fuente: {{ job.source }}{% if job.posted_at %} · Publicada {{ job.posted_at.strftime('%d/%m/%Y') }}{% endif %}{% if job.deadline %} · <strong class="due-text">Cierra {{ job.deadline.strftime('%d/%m/%Y') }}</strong>{% endif %}</p>
+      <p class="job-co" style="font-size:1rem">{{ icon('building', 16) }} {{ job.company or '—' }} <span class="dot">·</span> {{ job.location or 'Ubicación no indicada' }}{% if job.remote %} <span class="dot">·</span> Remoto{% endif %}</p>
+      <p class="small muted">Fuente: {{ job.source }}{% if job.posted_at %} · Publicada el {{ job.posted_at|fecha_corta }}{% endif %}{% if job.deadline %} · <strong class="due-text">Cierra el {{ job.deadline|fecha_larga }}</strong>{% endif %}</p>
     </div>
   </div>
 </section>
 
-<div class="actions card">
+{% set an = job.analysis or {} %}
+<div class="facts">
+  {% if an.distance_miles is defined %}<span class="tag lg {{ 'ok' if an.distance_miles <= (prefs.max_miles or 999) else 'warn' }}">{{ icon('pin', 15) }} A {{ an.distance_miles }} millas de tu casa</span>{% else %}<span class="tag lg">{{ icon('pin', 15) }} Distancia por verificar{% if an.work_address %}: {{ an.work_address }}{% endif %}</span>{% endif %}
+  {% if an.pay_hourly %}<span class="tag lg money">{{ icon('dollar', 15) }} {{ '%.2f'|format(an.pay_hourly[0]) }}{% if an.pay_hourly[1] != an.pay_hourly[0] %}–{{ '%.2f'|format(an.pay_hourly[1]) }}{% endif %} por hora</span>{% elif job.salary %}<span class="tag lg money">{{ icon('dollar', 15) }} {{ job.salary }}</span>{% else %}<span class="tag lg">{{ icon('dollar', 15) }} Pago no indicado</span>{% endif %}
+  {% if an.work_mode %}<span class="tag lg">{{ icon('building', 15) }} {{ {'onsite':'Presencial','hybrid':'Híbrido','remote':'Remoto'}.get(an.work_mode, 'Modalidad no indicada') }}</span>{% endif %}
+  {% if job.status == 'guardado' %}<span class="tag lg star">{{ icon('star', 15) }} Guardada</span>{% endif %}
+</div>
+{% if an.filtro %}<div class="flash warn">{{ icon('alert', 18) }}<span>No cumple tus reglas: {{ an.filtro|join('; ') }}</span></div>{% endif %}
+
+<div class="actionbar">
   {% if job.application %}
-    <a class="btn primary" href="/aplicaciones/{{ job.application.id }}">📄 Ver mi aplicación</a>
+    <a class="btn primary" href="/aplicaciones/{{ job.application.id }}">{{ icon('file', 18) }} Ver mi aplicación</a>
   {% else %}
   <form method="post" action="/vacantes/{{ job.id }}/preparar" data-busy="Creando tu CV adaptado, carta y emails…" class="row">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <select name="lang" title="Idioma de los documentos">
+    <select name="lang" title="Idioma de los documentos" class="hide-sm" style="width:auto">
       <option value="">Idioma automático</option><option value="en">Inglés</option><option value="es">Español</option>
     </select>
-    <button class="btn primary">✨ Preparar mi aplicación</button>
+    <button class="btn primary">{{ icon('sparkles', 18) }} Preparar mi aplicación</button>
   </form>
   {% endif %}
-  {% if job.url %}<a class="btn ghost" href="{{ job.url }}" target="_blank" rel="noopener noreferrer">Ver publicación original ↗</a>{% endif %}
+  {% if job.url %}<a class="btn" href="{{ job.url }}" target="_blank" rel="noopener noreferrer" title="Ver publicación original">{{ icon('external', 18) }}<span class="hide-sm">Publicación original</span></a>{% endif %}
+  <span class="spacer"></span>
   <form method="post" action="/vacantes/{{ job.id }}/estado" class="inline">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    {% if job.status != 'guardado' %}<button class="btn ghost" name="estado" value="guardado">⭐ Guardar</button>{% endif %}
-    {% if job.status != 'descartado' %}<button class="btn ghost danger" name="estado" value="descartado">No me interesa</button>
-    {% else %}<button class="btn ghost" name="estado" value="nuevo">Restaurar</button>{% endif %}
+    {% if job.status != 'guardado' %}<button class="btn ghost" name="estado" value="guardado" title="Guardar">{{ icon('star', 18) }}<span class="hide-sm">Guardar</span></button>{% endif %}
+    {% if job.status != 'descartado' %}<button class="btn ghost danger" name="estado" value="descartado" title="No me interesa">{{ icon('eye-off', 18) }}<span class="hide-sm">No me interesa</span></button>
+    {% else %}<button class="btn ghost" name="estado" value="nuevo">{{ icon('refresh', 18) }} Restaurar</button>{% endif %}
   </form>
 </div>
 
-{% set an = job.analysis or {} %}
-<div class="row mt">
-  {% if an.distance_miles is defined %}<span class="tag {{ 'ok' if an.distance_miles <= (prefs.max_miles or 999) else 'due' }}">📍 A {{ an.distance_miles }} millas de tu casa</span>{% else %}<span class="tag">📍 Distancia por verificar{% if an.work_address %}: {{ an.work_address }}{% endif %}</span>{% endif %}
-  {% if an.pay_hourly %}<span class="tag money">💵 ${{ '%.2f'|format(an.pay_hourly[0]) }}–{{ '%.2f'|format(an.pay_hourly[1]) }} por hora</span>{% else %}<span class="tag">💵 Pago no indicado</span>{% endif %}
-  {% if an.work_mode %}<span class="tag">{{ {'onsite':'Presencial','hybrid':'Híbrido','remote':'Remoto'}.get(an.work_mode, 'Modalidad no indicada') }}</span>{% endif %}
-</div>
-{% if an.filtro %}<div class="flash warn mt">No cumple tus reglas: {{ an.filtro|join('; ') }}</div>{% endif %}
 {% if an and an.resumen %}
 <div class="grid2">
-  <section class="card"><h2>¿Por qué este puntaje?</h2><p>{{ an.resumen }}</p>
-    {% if an.fortalezas %}<h3>✅ Tus fortalezas</h3><ul>{% for x in an.fortalezas %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
-    {% if an.brechas %}<h3>⚠️ Lo que te podría faltar</h3><ul>{% for x in an.brechas %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+  <section class="card"><h2>{{ icon('target') }} ¿Por qué este puntaje?</h2><p>{{ an.resumen }}</p>
+    {% if an.fortalezas %}<h3>Tus fortalezas</h3><ul class="pros good">{% for x in an.fortalezas %}<li>{{ icon('check-circle', 17) }}<span>{{ x }}</span></li>{% endfor %}</ul>{% endif %}
+    {% if an.brechas %}<h3>Lo que te podría faltar</h3><ul class="pros gap">{% for x in an.brechas %}<li>{{ icon('alert', 17) }}<span>{{ x }}</span></li>{% endfor %}</ul>{% endif %}
   </section>
-  <section class="card"><h2>Palabras clave del ATS</h2>
+  <section class="card"><h2>{{ icon('search') }} Palabras clave del ATS</h2>
     <p class="muted small">Lo que el sistema de la empresa va a buscar en tu CV.</p>
     <div class="chips">{% for k in an.keywords or [] %}<span class="chip">{{ k }}</span>{% endfor %}</div>
   </section>
 </div>
 {% else %}
-<div class="card"><p class="muted">Esta vacante todavía no se analiza con IA.</p>
-  <form method="post" action="/vacantes/{{ job.id }}/puntuar" data-busy="Analizando…"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn">Analizar ahora</button></form></div>
+<div class="card row"><span class="muted grow">Esta vacante todavía no se analiza con IA.</span>
+  <form method="post" action="/vacantes/{{ job.id }}/puntuar" data-busy="Analizando…"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn soft">{{ icon('sparkles', 18) }} Analizar ahora</button></form></div>
 {% endif %}
 
 <section class="card">
-  <h2>Descripción</h2>
-  {% if job.description|length < 600 %}<p class="flash warn">La descripción parece incompleta. Para un mejor CV, pega la descripción completa abajo.</p>{% endif %}
+  <h2>{{ icon('file') }} Descripción</h2>
+  {% if job.description|length < 600 %}<div class="flash warn">{{ icon('alert', 18) }}<span>La descripción parece incompleta. Para un mejor CV, pega la descripción completa abajo.</span></div>{% endif %}
   <div class="desc">{{ job.description }}</div>
-  <details><summary>Pegar la descripción completa</summary>
+  <details class="mt"><summary>Pegar la descripción completa</summary>
     <form method="post" action="/vacantes/{{ job.id }}/descripcion" data-busy="Analizando…">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <textarea name="description" rows="8" required></textarea>
-      <button class="btn">Guardar y volver a analizar</button>
+      <button class="btn mt">Guardar y volver a analizar</button>
     </form>
   </details>
 </section>
+</div>
 {% endblock %}

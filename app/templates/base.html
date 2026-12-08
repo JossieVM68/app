@@ -1,38 +1,66 @@
-<!doctype html>
+{% from "_macros.html" import icon %}<!doctype html>
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0f5f58">
 <title>{% block title %}Mi Búsqueda{% endblock %} · Mi Búsqueda</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
-<link rel="stylesheet" href="/static/style.css?v=3">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌱</text></svg>">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Nunito:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="/static/style.css?v=4">
+<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 </head>
-<body>
+<body class="{{ 'authed' if request.session.get('uid') else 'guest' }}">
+<a class="skip" href="#contenido">Saltar al contenido</a>
 {% if request.session.get('uid') %}
+{% set nav = [
+  ('/', 'Inicio', 'home'),
+  ('/vacantes', 'Vacantes', 'briefcase'),
+  ('/aplicaciones', 'Aplicaciones', 'kanban'),
+  ('/perfil', 'Mi perfil', 'user'),
+  ('/fuentes', 'Fuentes', 'radar'),
+  ('/ajustes', 'Ajustes', 'settings'),
+] %}
 <header class="top">
-  <a class="brand" href="/"><span class="logo">🌱</span> Mi Búsqueda</a>
-  <nav>
-    <a href="/" class="{{ 'on' if path == '/' }}">Inicio</a>
-    <a href="/vacantes" class="{{ 'on' if path.startswith('/vacantes') }}">Vacantes</a>
-    <a href="/aplicaciones" class="{{ 'on' if path.startswith('/aplicaciones') }}">Mis aplicaciones</a>
-    <a href="/perfil" class="{{ 'on' if path.startswith('/perfil') }}">Mi perfil</a>
-    <a href="/fuentes" class="{{ 'on' if path.startswith('/fuentes') }}">Fuentes</a>
-    <a href="/ajustes" class="{{ 'on' if path.startswith('/ajustes') }}">Ajustes</a>
+  <a class="brand" href="/" aria-label="Mi Búsqueda, inicio"><img src="/static/logo.svg" alt="" width="34" height="34"><span>Mi Búsqueda</span></a>
+  <nav class="topnav" aria-label="Principal">
+    {% for href, label, ic in nav %}
+    {% set on = (path == '/') if href == '/' else path.startswith(href) %}
+    <a href="{{ href }}" class="{{ 'on' if on }}" {{ 'aria-current=page' if on }}>{{ icon(ic, 18) }}<span>{{ label }}</span></a>
+    {% endfor %}
   </nav>
-  <form method="post" action="/logout" class="logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Salir</button></form>
+  <form method="post" action="/logout" class="logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link" title="Cerrar sesión">{{ icon('logout', 18) }}<span>Salir</span></button></form>
 </header>
+<nav class="tabbar" aria-label="Principal">
+  {% for href, label, ic in nav if href not in ('/fuentes',) %}
+  {% set on = (path == '/') if href == '/' else path.startswith(href) %}
+  <a href="{{ href }}" class="{{ 'on' if on }}" {{ 'aria-current=page' if on }}>{{ icon(ic, 22) }}<span>{{ label.replace('Mi perfil','Perfil') }}</span></a>
+  {% endfor %}
+</nav>
 {% endif %}
-<main class="wrap">
-  {% for kind, msg in flashes %}<div class="flash {{ kind }}">{{ msg }}</div>{% endfor %}
+<main class="wrap" id="contenido">
+  <div class="flashes" role="status" aria-live="polite">
+  {% for kind, msg in flashes %}<div class="flash {{ kind }}">{{ icon({'error':'alert','warn':'alert','info':'info'}.get(kind, 'check-circle'), 18) }}<span>{{ msg }}</span><button type="button" class="flash-x" data-dismiss aria-label="Cerrar">{{ icon('x', 16) }}</button></div>{% endfor %}
+  </div>
   {% if request.session.get('uid') and not ai_ready %}
-  <div class="flash info">Tu asistente (Claude) busca vacantes y prepara tus CVs y cartas cada día; aparecen aquí solos. Los botones de IA de la app se activan solo si algún día agregas una llave de Claude.</div>
+  <div class="notice" data-notice="asistente-v1" hidden>
+    <span class="notice-ic">{{ icon('sparkles', 18) }}</span>
+    <p><strong>Tu asistente trabaja por ti cada mañana.</strong> Busca vacantes y prepara tus CVs y cartas; aparecen aquí solos. Los botones de IA dentro de la app se activan si algún día agregas una llave de Claude.</p>
+    <button type="button" class="flash-x" data-dismiss aria-label="Entendido, ocultar">{{ icon('x', 16) }}</button>
+  </div>
   {% endif %}
   {% block content %}{% endblock %}
 </main>
-<div id="busy" class="busy" hidden><div class="busy-card"><div class="spinner"></div><p id="busy-msg">Trabajando…</p><small>Esto puede tardar hasta 2 minutos. No cierres la página.</small></div></div>
-<script src="/static/app.js?v=3"></script>
+<div id="busy" class="busy" hidden role="alertdialog" aria-modal="true" aria-labelledby="busy-msg">
+  <div class="busy-card">
+    <div class="busy-art"><span class="spinner"></span>{{ icon('sparkles', 22, 'busy-spark') }}</div>
+    <p id="busy-msg">Trabajando…</p>
+    <small>Puede tardar hasta 2 minutos. No cierres la página.</small>
+    <div class="busy-bar"><span></span></div>
+  </div>
+</div>
+<script src="/static/app.js?v=4"></script>
 </body>
 </html>

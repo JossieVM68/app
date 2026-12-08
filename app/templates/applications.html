@@ -1,27 +1,34 @@
 {% extends "base.html" %}
+{% from "_macros.html" import icon, empty %}
 {% block title %}Mis aplicaciones{% endblock %}
 {% block content %}
-<section class="hero"><div><h1>Mis aplicaciones</h1><p class="muted">Todo tu seguimiento en un solo lugar.</p></div></section>
+<section class="hero">
+  <div><h1>Mis aplicaciones</h1><p class="muted">Todo tu seguimiento en un solo lugar. Desliza para ver cada etapa.</p></div>
+  {% if apps %}<div class="board-summary">
+    {% for k, l in statuses if cols[k] and k in ('aplicada','entrevista','oferta') %}<span class="pill st-{{ k }}">{{ cols[k]|length }} {{ l|lower }}</span>{% endfor %}
+  </div>{% endif %}
+</section>
 {% if not apps %}
-<div class="card callout"><h2>Aún no tienes aplicaciones</h2><p>Abre una vacante y presiona “Preparar mi aplicación”.</p><a class="btn primary" href="/vacantes">Ver vacantes</a></div>
+<div class="card">{{ empty('kanban', 'Aún no tienes aplicaciones', 'Abre una vacante y presiona “Preparar mi aplicación”. Aquí verás en qué etapa va cada una.', '/vacantes', 'Ver vacantes') }}</div>
 {% else %}
-<div class="board">
+<div class="board" tabindex="0" aria-label="Tablero de aplicaciones">
   {% for k, l in statuses %}
-  <div class="col">
-    <h3>{{ l }} <span class="count">{{ cols[k]|length }}</span></h3>
+  <section class="col" aria-label="{{ l }}">
+    <h3><span class="pill st-{{ k }}">{{ l }}</span> <span class="count">{{ cols[k]|length }}</span></h3>
     {% for a in cols[k] %}
-    <a class="mini st-{{ a.status }}" href="/aplicaciones/{{ a.id }}">
+    <a class="mini" href="/aplicaciones/{{ a.id }}">
       <strong>{{ a.job.title }}</strong>
       <span class="muted small">{{ a.job.company }}</span>
-      <span class="small">
-        {% if a.interview_at %}🎤 {{ a.interview_at.strftime('%d/%m %H:%M') }}{% endif %}
-        {% if a.applied_at %}Aplicó {{ a.applied_at.strftime('%d/%m') }}{% endif %}
-        {% if a.follow_up_at %}{% if a.follow_up_at <= today %}<span class="tag due">Seguimiento hoy</span>{% else %}· Seguir {{ a.follow_up_at.strftime('%d/%m') }}{% endif %}{% endif %}
-        {% if a.ats.score %}· ATS {{ a.ats.score }}%{% endif %}
+      <span class="meta">
+        {% if a.interview_at %}<span class="tag ok">{{ icon('mic', 12) }} {{ a.interview_at|fecha_corta }} {{ a.interview_at.strftime('%H:%M') }}</span>{% endif %}
+        {% if a.follow_up_at and a.status == 'aplicada' %}{% if a.follow_up_at <= today %}<span class="tag due">{{ icon('send', 12) }} Seguimiento hoy</span>{% else %}<span class="tag">{{ icon('send', 12) }} Seguir el {{ a.follow_up_at|fecha_corta }}</span>{% endif %}{% endif %}
+        {% if a.applied_at %}<span class="tag">{{ icon('calendar', 12) }} Aplicó {{ a.applied_at|fecha_corta }}</span>{% endif %}
+        {% if a.ats.score %}<span class="tag {{ 'money' if a.ats.score >= 80 else '' }}">ATS {{ a.ats.score }}%</span>{% endif %}
       </span>
     </a>
+    {% else %}<div class="col-empty">Nada aquí todavía</div>
     {% endfor %}
-  </div>
+  </section>
   {% endfor %}
 </div>
 {% endif %}

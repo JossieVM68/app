@@ -1,10 +1,11 @@
 {% extends "base.html" %}
+{% from "_macros.html" import icon %}
 {% block title %}Ajustes{% endblock %}
 {% block content %}
-<section class="hero"><div><h1>Ajustes</h1></div></section>
+<section class="hero"><div><h1>Ajustes</h1><p class="muted">Tu meta, tu seguridad y dónde busca la app.</p></div><a class="btn" href="/fuentes">{{ icon('radar', 18) }} Fuentes de búsqueda</a></section>
 <div class="grid2">
   <section class="card">
-    <h2>🎯 Mi meta</h2>
+    <h2>{{ icon('target') }} Mi meta</h2>
     <form method="post" action="/ajustes/meta">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <label>Entrevistas que quiero conseguir<input type="number" name="interviews" min="1" value="{{ goal.interviews }}"></label>
@@ -14,7 +15,7 @@
     </form>
   </section>
   <section class="card">
-    <h2>🔒 Cambiar contraseña</h2>
+    <h2>{{ icon('lock') }} Cambiar contraseña</h2>
     <form method="post" action="/ajustes/password">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <label>Contraseña actual<input type="password" name="current" autocomplete="current-password" required></label>
@@ -24,8 +25,8 @@
     </form>
   </section>
   <section class="card">
-    <h2>📬 Resumen diario por email</h2>
-    <p>{% if digest_ready %}Activado ✅. Recibirás un resumen después de cada búsqueda.{% else %}No está activado todavía. Se configura en el servidor.{% endif %}</p>
+    <h2>{{ icon('mail') }} Resumen diario por email</h2>
+    <p>{% if digest_ready %}<strong style="color:var(--good)">Activado.</strong> Recibirás un resumen después de cada búsqueda.{% else %}No está activado todavía. Se configura en el servidor.{% endif %}</p>
   </section>
 </div>
 {% endblock %}

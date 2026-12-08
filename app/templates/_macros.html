@@ -1,25 +1,91 @@
-{% macro score(s, pf=None) -%}
-{% if s is not none %}<span class="score {{ 'hi' if s >= 80 else ('mid' if s >= 65 else ('lo' if s >= 45 else 'bad')) }}" title="Qué tan bien encaja contigo">{{ s }}</span>
-{% else %}<span class="score pending" title="Puntaje básico (falta análisis con IA)">~{{ pf or 0 }}</span>{% endif %}
+{# Íconos de línea (estilo Lucide, 24×24, trazo 2). Uso: {{ icon('home') }} #}
+{% set ICONS = {
+  'home': '<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2z"/>',
+  'briefcase': '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="M2 13h20"/>',
+  'kanban': '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 7v7M12 7v4M16 7v9"/>',
+  'user': '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  'radar': '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 19 5"/>',
+  'settings': '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  'logout': '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
+  'search': '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  'plus': '<path d="M12 5v14M5 12h14"/>',
+  'star': '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/>',
+  'pin': '<path d="M12 22s7-6.1 7-12a7 7 0 0 0-14 0c0 5.9 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>',
+  'dollar': '<path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+  'clock': '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  'calendar': '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  'mail': '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
+  'mic': '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10a7 7 0 0 1-14 0M12 17v5"/>',
+  'file': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
+  'download': '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/>',
+  'refresh': '<path d="M21 12a9 9 0 0 1-15.5 6.3L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>',
+  'sparkles': '<path d="M12 3 13.9 8.1 19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15v4M17 17h4M5 3v3M3.5 4.5h3"/>',
+  'check': '<path d="M20 6 9 17l-5-5"/>',
+  'check-circle': '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  'x': '<path d="M18 6 6 18M6 6l12 12"/>',
+  'alert': '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  'info': '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
+  'external': '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  'copy': '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  'arrow-left': '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+  'arrow-right': '<path d="M5 12h14M12 5l7 7-7 7"/>',
+  'chevron-right': '<path d="m9 18 6-6-6-6"/>',
+  'target': '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  'send': '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
+  'trash': '<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
+  'history': '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>',
+  'lock': '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  'bell': '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+  'bookmark': '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+  'eye-off': '<path d="M9.9 4.2A10 10 0 0 1 12 4c7 0 10 8 10 8a17 17 0 0 1-2.2 3.3M6.6 6.6A17 17 0 0 0 2 12s3 8 10 8a10 10 0 0 0 5.4-1.6M2 2l20 20"/><path d="M14.1 14.1a3 3 0 0 1-4.2-4.2"/>',
+  'upload': '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/>',
+  'building': '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M8 10h.01M16 10h.01M12 10h.01M8 14h.01M16 14h.01M12 14h.01"/>',
+  'list': '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  'menu': '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  'sprout': '<path d="M7 20h10M12 20v-8"/><path d="M12 12c0-4-3-7-8-7 0 4 3 7 8 7z"/><path d="M12 12c0-3 2.5-6 7-6 0 3.5-2.5 6-7 6z"/>',
+} %}
+
+{% macro icon(name, size=20, cls='') -%}
+<svg class="i {{ cls }}" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">{{ ICONS[name]|safe }}</svg>
+{%- endmacro %}
+
+{% macro score(s, pf=None, big=False) -%}
+{% if s is not none %}{% set lvl = 'hi' if s >= 80 else ('mid' if s >= 65 else ('lo' if s >= 45 else 'bad')) %}
+<span class="score {{ lvl }}{{ ' big' if big }}" title="Qué tan bien encaja contigo (0–100)" aria-label="Puntaje {{ s }} de 100">
+  <b>{{ s }}</b><small>{{ {'hi':'Ideal','mid':'Buena','lo':'Regular','bad':'Baja'}[lvl] }}</small></span>
+{% else %}<span class="score pending{{ ' big' if big }}" title="Puntaje básico (falta análisis con IA)" aria-label="Puntaje básico {{ pf or 0 }}"><b>~{{ pf or 0 }}</b><small>Básico</small></span>{% endif %}
 {%- endmacro %}
 
 {% macro job_row(j, csrf, next='/vacantes') -%}
-<div class="job">
+{% set an = j.analysis or {} %}
+<a class="job" href="/vacantes/{{ j.id }}">
   {{ score(j.score, j.prefilter) }}
-  <a class="job-main" href="/vacantes/{{ j.id }}">
-    <strong>{{ j.title }}</strong>
-    <span class="muted">{{ j.company or '—' }} · {{ j.location or 'Ubicación no indicada' }}{% if j.remote %} · <em class="tag">Remoto</em>{% endif %}</span>
-    {% if j.analysis and j.analysis.resumen %}<span class="small">{{ j.analysis.resumen }}</span>{% endif %}
-  </a>
-  <div class="job-meta">
-    {% set an = j.analysis or {} %}
-    {% if an.distance_miles is defined %}<span class="tag {{ 'ok' if an.distance_miles <= 5 else 'due' }}">📍 {{ an.distance_miles }} mi</span>{% else %}<span class="tag">📍 verificar distancia</span>{% endif %}
-    {% if an.pay_hourly %}<span class="tag money">${{ '%.2f'|format(an.pay_hourly[0]) }}{% if an.pay_hourly[1] != an.pay_hourly[0] %}–{{ '%.2f'|format(an.pay_hourly[1]) }}{% endif %}/h</span>{% elif j.salary %}<span class="tag money">{{ j.salary }}</span>{% endif %}
-    {% if an.filtro %}<span class="tag due" title="{{ an.filtro|join('; ') }}">No cumple</span>{% endif %}
-    {% if j.deadline %}<span class="tag due">Cierra {{ j.deadline.strftime('%d/%m') }}</span>{% endif %}
-    {% if j.status == 'guardado' %}<span class="tag star">⭐ Guardada</span>{% endif %}
-    {% if j.status == 'aplicando' %}<span class="tag ok">En proceso</span>{% endif %}
-    <span class="tag src">{{ j.source }}</span>
+  <div class="job-main">
+    <div class="job-title">
+      <strong>{{ j.title }}</strong>
+      {% if j.status == 'guardado' %}<span class="badge star">{{ icon('star', 13) }} Guardada</span>{% endif %}
+      {% if j.status == 'aplicando' %}<span class="badge ok">En proceso</span>{% endif %}
+    </div>
+    <span class="job-co">{{ icon('building', 14) }} {{ j.company or '—' }} <span class="dot">·</span> {{ j.location or 'Ubicación no indicada' }}</span>
+    {% if an.resumen %}<span class="job-why">{{ an.resumen }}</span>{% endif %}
+    <div class="job-tags">
+      {% if an.distance_miles is defined %}<span class="tag {{ 'ok' if an.distance_miles <= 5 else 'warn' }}">{{ icon('pin', 13) }} {{ an.distance_miles }} mi</span>{% else %}<span class="tag">{{ icon('pin', 13) }} Distancia por verificar</span>{% endif %}
+      {% if an.pay_hourly %}<span class="tag money">{{ icon('dollar', 13) }} {{ '%.2f'|format(an.pay_hourly[0]) }}{% if an.pay_hourly[1] != an.pay_hourly[0] %}–{{ '%.2f'|format(an.pay_hourly[1]) }}{% endif %}/h</span>{% elif j.salary %}<span class="tag money">{{ icon('dollar', 13) }} {{ j.salary }}</span>{% endif %}
+      {% if j.remote %}<span class="tag">Remoto</span>{% endif %}
+      {% if j.deadline %}<span class="tag due">{{ icon('clock', 13) }} Cierra {{ j.deadline|fecha_corta }}</span>{% endif %}
+      {% if an.filtro %}<span class="tag bad" title="{{ an.filtro|join('; ') }}">{{ icon('alert', 13) }} No cumple tus reglas</span>{% endif %}
+      <span class="tag source">{{ j.source }}</span>
+    </div>
   </div>
+  <span class="job-go">{{ icon('chevron-right', 20) }}</span>
+</a>
+{%- endmacro %}
+
+{% macro empty(ic, title, text='', action_href='', action_label='') -%}
+<div class="empty">
+  <span class="empty-ic">{{ icon(ic, 26) }}</span>
+  <strong>{{ title }}</strong>
+  {% if text %}<p>{{ text }}</p>{% endif %}
+  {% if action_href %}<a class="btn primary" href="{{ action_href }}">{{ action_label }}</a>{% endif %}
 </div>
 {%- endmacro %}
